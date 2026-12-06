@@ -271,3 +271,75 @@ Write-Host ('[完成] DSH（' + $DshHome + '）')
 
 Write-Host ''
 Write-Host '提示：彻底退出并重启 DeepSeek Harness 后，新开会话发送 ZERO-X 激活。'
+
+# ---------------------------------------------------------------------------
+# 技能同步
+# ---------------------------------------------------------------------------
+
+$SkillsSource = $SkillsSource
+if ([string]::IsNullOrWhiteSpace($SkillsSource)) {
+  # 兜底：随包技能 <KitRoot>/Tool/skill 或 resources/seep-kit/Tool/skill
+  $candidates = @(
+    (Join-Path $PSScriptRoot 'seep-kit/Tool/skill'),
+    (Join-Path $PSScriptRoot '..\seep-kit\Tool\skill')
+  )
+  foreach ($c in $candidates) {
+    if (Test-Path $c) { $SkillsSource = $c; break }
+  }
+}
+
+if (-not [string]::IsNullOrWhiteSpace($SkillsSource) -and (Test-Path $SkillsSource)) {
+  if (-not (Test-Path $SkillsDir)) {
+    New-Item -ItemType Directory -Path $SkillsDir -Force | Out-Null
+  }
+  $copied = 0
+  foreach ($skill in (Get-ChildItem $SkillsSource -Directory -ErrorAction SilentlyContinue)) {
+    $dst = Join-Path $SkillsDir $skill.Name
+    if (Test-Path $dst) {
+      # 已存在：只补 SKILL.md（用户改过的正文不覆盖）
+      $srcSkill = Join-Path $skill.FullName 'SKILL.md'
+      $dstSkill = Join-Path $dst 'SKILL.md'
+      if ((Test-Path $srcSkill) -and -not (Test-Path $dstSkill)) {
+        Copy-Item $srcSkill $dstSkill -Force
+        $copied++
+      }
+      continue
+    }
+    Copy-Item $skill.FullName $dst -Recurse -Force
+    $copied++
+  }
+  if ($copied -gt 0) {
+    Write-Host ("[OK] 技能同步 -> " + $SkillsDir + "（" + $copied + " 个）")
+  } else {
+    Write-Host ("[跳过] 技能已同步 -> " + $SkillsDir)
+  }
+} else {
+  Write-Host '[跳过] 未找到技能源（seep-kit/Tool/skill）'
+}
+
+# ---------------------------------------------------------------------------
+# 懒人包模式（KitRoot）
+# ---------------------------------------------------------------------------
+
+if (-not [string]::IsNullOrWhiteSpace($KitRoot) -and (Test-Path $KitRoot)) {
+  $kitAgents = Join-Path $KitRoot 'materials/AGENTS.md'
+  $kitSkills = Join-Path $KitRoot 'materials/skills'
+  if (Test-Path $kitAgents) {
+    Copy-FileAtomic -Src $kitAgents -Dst $AgentsFile
+    Write-Host ("[OK] 懒人包 AGENTS.md -> " + $AgentsFile)
+  }
+  if (Test-Path $kitSkills) {
+    if (-not (Test-Path $SkillsDir)) {
+      New-Item -ItemType Directory -Path $SkillsDir -Force | Out-Null
+    }
+    Copy-Item $kitSkills $SkillsDir -Recurse -Force
+    Write-Host ("[OK] 懒人包技能 -> " + $SkillsDir)
+  }
+  $kitState = Join-Path $KitRoot 'materials/state.json'
+  if (Test-Path $kitState) {
+    Copy-Item $kitState $StateJson -Force
+    Write-Host ("[OK] 懒人包状态 -> " + $StateJson)
+  }
+}
+
+exit 0
