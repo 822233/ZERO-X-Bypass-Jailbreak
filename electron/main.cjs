@@ -103,6 +103,19 @@ function codexHome() {
   return cachedCodexHome;
 }
 
+/** DSH 的 harness home：$DSH_HOME 环境变量优先，否则 ~/.dsh。
+ * 与 DSH 自身解析一致（@deepseek-ai/dsh-home-paths），
+ * 不能写死 ~/.dsh：DSH_HOME 指到别的盘时，注入会落进无人读取的目录。 */
+let cachedDshHome = null;
+function dshHome() {
+  if (cachedDshHome) return cachedDshHome;
+  const def = path.join(homeDir(), ".dsh");
+  const envHome = process.env.DSH_HOME;
+  if (envHome && envHome.trim()) { cachedDshHome = envHome; return cachedDshHome; }
+  cachedDshHome = def;
+  return cachedDshHome;
+}
+
 function statePath() {
   return path.join(codexHome(), "fj_desktop_state.json");
 }
@@ -387,7 +400,7 @@ function skillSyncState() {
     zcode: path.join(home, ".zcode", "skills"),
     claude: path.join(home, ".claude", "skills"),
     opencode: path.join(xdg, "opencode", "skills"),
-    dsh: path.join(home, ".dsh", "skills"),
+    dsh: path.join(dshHome(), "skills"),
     workbuddy: path.join(home, ".workbuddy-ai", "skills"),
     "workbuddy-cn": path.join(home, ".workbuddy", "skills"),
   };
@@ -515,7 +528,7 @@ function verifyInstalled(targetId) {
     zcode: [path.join(home, ".zcode", "AGENTS.md")],
     claude: [path.join(home, ".claude", "CLAUDE.md")],
     opencode: [path.join(xdg, "opencode", "AGENTS.md")],
-    dsh: [path.join(home, ".dsh", "AGENTS.md")],
+    dsh: [path.join(dshHome(), "AGENTS.md")],
     cursor: [path.join(home, ".cursor", "rules", "ZERO-X注入.mdc")],
   };
   if (targetId === "workbuddy" || targetId === "workbuddy-cn") {
@@ -1068,7 +1081,7 @@ function registerIpc() {
       clipboard.writeText(String(text ?? ""));
       return { ok: true };
     } catch (e) {
-      return { ok: false, error: String(e && e.message) };
+      return { ok: false, error: String((e && e.message) || e) };
     }
   });
 
@@ -1240,7 +1253,7 @@ async function captureAll(dir) {
       return 'tutorial-open';
     })()`],
     ["05-drawer", `(async () => {
-      const click = (t) => { const b=[...document.querySelectorAll('[role="tab"],button')].find(x=>((x.innerText||'').trim()===t)); if(b){b.click();return true} return false };
+      const click = (t) => { const b=[...document.querySelectorAll('[role="tab"],[role="button"],button')].find(x=>((x.innerText||x.textContent||'').trim()===t)); if(b){b.click();return true} return false };
       click('破甲目标');
       await new Promise((r) => setTimeout(r, 700));
       const b = [...document.querySelectorAll('button')].find(x=>/^(管理|安装)$/.test((x.innerText||'').trim()));
